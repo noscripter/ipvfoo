@@ -1,54 +1,24 @@
 #!/usr/bin/env node
 
 import { build as esbuild } from "esbuild";
-import { createWriteStream } from "node:fs";
-import {
-  access,
-  cp,
-  mkdir,
-  readFile,
-  rm,
-  writeFile,
-} from "node:fs/promises";
+import { zipSync } from "fflate";
+import { readFile, writeFile } from "node:fs/promises";
+import { mkdir, cp, rm, access, readdir } from "node:fs/promises";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { pipeline } from "node:stream/promises";
-import archiver from "archiver";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const SOURCE = join(ROOT, "src");
 const BUILD = join(ROOT, "build");
 const DIST = join(ROOT, "dist");
 const MANIFEST_DIR = join(SOURCE, "manifest");
-const EXTENSION_FILES = [
-  "1x1_808080.png",
-  "cached_arrow.png",
-  "detectdarkmode.html",
-  "detectdarkmode.js",
-  "gray_h1.png",
-  "gray_h2.png",
-  "gray_h3.png",
-  "gray_lock.png",
-  "gray_question.png",
-  "gray_unlock.png",
-  "icon128.png",
-  "icon16.png",
-  "icon16_transparent.png",
-  "options.html",
-  "options.js",
-  "popup.html",
-  "popup.js",
-  "prefetch.png",
-  "serviceworker.png",
-  "snip.png",
-  "websocket.png",
-  "generated_icons",
-];
 const BUNDLES = {
   background: ["iputil.js", "common.js", "background.js"],
   options: ["iputil.js", "common.js", "options.js"],
   popup: ["iputil.js", "common.js", "popup.js"],
 };
+const BUNDLED_SOURCE_FILES = new Set(Object.values(BUNDLES).flat());
+const EXCLUDED_SOURCE_FILES = new Set(["manifest", "manifest.json", ...BUNDLED_SOURCE_FILES]);
 const TARGETS = {
   chrome: {
     manifest: "chrome-manifest.json",
@@ -79,12 +49,24 @@ async function readManifest(target) {
 }
 
 async function copySourceFiles(output) {
-  await Promise.all(EXTENSION_FILES.map(async (name) => {
-    const source = join(SOURCE, name);
-    const destination = join(output, name);
-    await mkdir(dirname(destination), { recursive: true });
-    await cp(source, destination, { recursive: true });
-  }));
+  async function copyDirectory(sourceDirectory, outputDirectory, prefix = "") {
+    for (const entry of await readdir(sourceDirectory, { withFileTypes: true })) {
+      const name = entry.name;
+      if (!prefix && EXCLUDED_SOURCE_FILES.has(name)) {
+        continue;
+      }
+      const source = join(sourceDirectory, name);
+      const destination = join(outputDirectory, name);
+      if (entry.isDirectory()) {
+        await mkdir(destination, { recursive: true });
+        await copyDirectory(source, destination, `${prefix}${name}/`);
+      } else if (entry.isFile()) {
+        await mkdir(dirname(destination), { recursive: true });
+        await cp(source, destination);
+      }
+    }
+  }
+  await copyDirectory(SOURCE, output);
 }
 
 async function bundleJavaScript(output) {
@@ -123,13 +105,24 @@ async function patchHtmlScripts(output) {
 }
 
 async function zipDirectory(directory, archivePath) {
+  const entries = {};
+  async function collect(current, prefix = "") {
+    for (const name of await readdir(current, { withFileTypes: true })) {
+      const source = join(current, name.name);
+      const archiveName = prefix ? `${prefix}/${name.name}` : name.name;
+      if (name.isDirectory()) {
+        await collect(source, archiveName);
+      } else if (name.isFile()) {
+        entries[archiveName] = new Uint8Array(await readFile(source));
+      }
+    }
+  }
+  await collect(directory);
   await mkdir(dirname(archivePath), { recursive: true });
-  const output = createWriteStream(archivePath);
-  const archive = archiver("zip", { zlib: { level: 9 } });
-  archive.directory(directory, false);
-  const finished = pipeline(archive, output);
-  await archive.finalize();
-  await finished;
+  await writeFile(archivePath, zipSync(entries, {
+    level: 9,
+    mtime: new Date("1980-01-01T00:00:00Z"),
+  }));
 }
 
 async function buildTarget(target) {
