@@ -1,0 +1,22 @@
+{
+  "name": "ipvfoo",
+  "version": "2.36.0",
+  "private": true,
+  "description": "IPvFoo browser extension build tooling",
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "node ./scripts/build.mjs",
+    "build:chrome": "node ./scripts/build.mjs chrome",
+    "build:firefox": "node ./scripts/build.mjs firefox",
+    "clean": "node ./scripts/build.mjs --clean",
+    "check": "node ./scripts/build.mjs --check",
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "archiver": "7.0.1",
+    "esbuild": "0.25.12"
+  }
+}

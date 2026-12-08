@@ -36,21 +36,25 @@ https://microsoftedge.microsoft.com/addons/detail/ipvfoo/dphnkggpaicipkljebciobe
 
 IPvFoo cannot be [ported to Safari](https://github.com/pmarks-net/ipvfoo/issues/39) because the `webRequest` API does not report IP addresses.  In theory, a Safari extension could do its own DNS lookups, but this would create additional network traffic, and may disagree with the browser's address selection.
 
-## Running IPvFoo unpacked from git
+## Building from source
 
-IPvFoo shares a common codebase for Chrome and Firefox, but `manifest.json` is browser specific.
+The repository uses a Node.js build pipeline with esbuild. Node.js 20 or newer is required.
 
-Firefox shows this error when running the Chrome version:
+Install dependencies and build both browser packages:
 
-> There was an error during the temporary add-on installation.  
-> background.service_worker is currently disabled. Add background.scripts.
+```sh
+npm install
+npm run build
+```
 
-Chrome shows this error when running the Firefox version:
+The build is deterministic and does not modify the source tree. It produces:
 
-> 'background.scripts' requires manifest version of 2 or lower.  
-> 'page_action' requires manifest version of 2 or lower.
+- `dist/chrome/` and `build/ipvfoo-chrome-v2.36.zip` for Chrome and Chromium-based browsers.
+- `dist/firefox/` and `build/ipvfoo-firefox-v2.36.xpi` for Firefox, including Firefox for Android.
 
-The `use_*_manifest.sh.bat` scripts in the [manifest](src/manifest/) directory may be used to switch between versions.
+Build one browser only with `npm run build:chrome` or `npm run build:firefox`. Run `npm run check` to validate the browser manifests, `npm test` to run the parser tests, and `npm run clean` to remove generated output.
+
+The Chrome and Firefox manifests are kept separately in `src/manifest/`. The generated JavaScript bundles each extension page and background entry point, so the packaged extensions do not depend on HTML script ordering or a mutable `src/manifest.json`.
 
 <br><br><br>
 Donate: https://liberapay.com/pmarks

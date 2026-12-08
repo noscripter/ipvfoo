@@ -38,9 +38,9 @@ user can demand a popup before any IP addresses are available.
 "use strict";
 
 const IS_CHROMIUM = !!chrome.runtime.getManifest().background.service_worker;
-if (IS_CHROMIUM) {
-  // This only runs on Chrome.
-  // Firefox uses manifest.json/background/scripts instead.
+if (typeof DFLAG_MASK === "undefined") {
+  // The source tree remains loadable unpacked. Bundled builds already contain
+  // these files and skip the imports because DFLAG_MASK is defined above.
   importScripts("iputil.js", "common.js");
 }
 
